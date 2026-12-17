@@ -23,9 +23,14 @@ def get_inventory(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Retrieve real-time inventory records with calculated health status badges.
+    Retrieve real-time inventory records for the current user with calculated health status badges.
     """
-    items = db.query(Inventory).all()
+    items = (
+        db.query(Inventory)
+        .join(Product)
+        .filter(Product.user_id == current_user.user_id)
+        .all()
+    )
     results = []
     for item in items:
         status_val = compute_health_status(item.current_stock, item.reorder_level, item.max_stock)
@@ -49,9 +54,14 @@ def get_inventory_by_product(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Get inventory record for a specific product.
+    Get inventory record for a specific product owned by the current user.
     """
-    item = db.query(Inventory).filter(Inventory.product_id == product_id).first()
+    item = (
+        db.query(Inventory)
+        .join(Product)
+        .filter(Inventory.product_id == product_id, Product.user_id == current_user.user_id)
+        .first()
+    )
     if not item:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -78,7 +88,12 @@ def update_inventory(
     """
     Update inventory thresholds or stock level directly.
     """
-    item = db.query(Inventory).filter(Inventory.inventory_id == inventory_id).first()
+    item = (
+        db.query(Inventory)
+        .join(Product)
+        .filter(Inventory.inventory_id == inventory_id, Product.user_id == current_user.user_id)
+        .first()
+    )
     if not item:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -123,7 +138,12 @@ def restock_inventory(
             detail="Restock quantity must be greater than zero."
         )
 
-    item = db.query(Inventory).filter(Inventory.inventory_id == inventory_id).first()
+    item = (
+        db.query(Inventory)
+        .join(Product)
+        .filter(Inventory.inventory_id == inventory_id, Product.user_id == current_user.user_id)
+        .first()
+    )
     if not item:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

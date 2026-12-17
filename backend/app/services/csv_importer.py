@@ -1,6 +1,6 @@
 import io
 from datetime import datetime
-from typing import Tuple, List
+from typing import Tuple, List, Optional
 import pandas as pd
 from sqlalchemy.orm import Session
 from app.models.product import Product
@@ -10,7 +10,8 @@ from app.models.inventory import Inventory
 def import_sales_data(
     file_bytes: bytes,
     filename: str,
-    db: Session
+    db: Session,
+    user_id: Optional[int] = None
 ) -> Tuple[int, int, int, List[str]]:
     """
     Parses CSV or Excel sales data, validates rows, saves Sales, and updates Inventory.
@@ -42,9 +43,13 @@ def import_sales_data(
     successful_rows = 0
     failed_rows = 0
 
-    # Cache products for fast lookup
-    products_by_sku = {p.sku_code.upper(): p for p in db.query(Product).all()}
-    products_by_id = {p.product_id: p for p in db.query(Product).all()}
+    # Cache products for fast lookup scoped to the owner
+    prod_query = db.query(Product)
+    if user_id is not None:
+        prod_query = prod_query.filter(Product.user_id == user_id)
+    user_products = prod_query.all()
+    products_by_sku = {p.sku_code.upper(): p for p in user_products}
+    products_by_id = {p.product_id: p for p in user_products}
 
     sales_to_insert = []
     inventory_updates = {}

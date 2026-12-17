@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from app.db.deps import get_db, get_current_user
 from app.models.user import User
+from app.models.product import Product
 from app.models.forecast import Forecast
 from app.schemas.forecast import ForecastRequest, ForecastResponse, ForecastRecordResponse
 from app.services.ml_forecaster import run_demand_forecast
@@ -17,7 +18,7 @@ def generate_forecast(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Trains Random Forest vs XGBoost on 80/20 train-test split,
+    Trains Random Forest vs XGBoost on 80/20 train-test split for a product owned by the user,
     returns MAE/RMSE/MAPE accuracy metrics and multi-horizon demand projection (7, 30, 90 days),
     and updates smart alert recommendations.
     """
@@ -25,6 +26,17 @@ def generate_forecast(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Forecast horizon must be either 7, 30, or 90 days."
+        )
+
+    product = (
+        db.query(Product)
+        .filter(Product.product_id == req.product_id, Product.user_id == current_user.user_id)
+        .first()
+    )
+    if not product:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Product with id {req.product_id} not found."
         )
 
     try:
@@ -36,7 +48,7 @@ def generate_forecast(
         )
 
         # Trigger smart alert evaluation with the newly produced forecast
-        evaluate_smart_alerts(db, product_id=req.product_id)
+        evaluate_smart_alerts(db, product_id=req.product_id, user_id=current_user.user_id)
 
         return result
     except ValueError as ve:
@@ -58,9 +70,9 @@ def get_forecast_history(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Retrieve historical forecast execution logs and accuracy metrics.
+    Retrieve historical forecast execution logs and accuracy metrics for the current user.
     """
-    query = db.query(Forecast)
+    query = db.query(Forecast).join(Product).filter(Product.user_id == current_user.user_id)
     if product_id:
         query = query.filter(Forecast.product_id == product_id)
     return query.order_by(Forecast.created_at.desc()).limit(limit).all()

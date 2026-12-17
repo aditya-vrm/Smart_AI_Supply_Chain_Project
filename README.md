@@ -5,9 +5,24 @@
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4+-38B2AC?style=flat&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-1.4+-F7931E?style=flat&logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
 [![XGBoost](https://img.shields.io/badge/XGBoost-2.0+-EB5424?style=flat&logo=xgboost&logoColor=white)](https://xgboost.ai/)
-[![SQLite](https://img.shields.io/badge/SQLite-3-003B57?style=flat&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![MySQL](https://img.shields.io/badge/MySQL-8.0+-4479A1?style=flat&logo=mysql&logoColor=white)](https://www.mysql.com/)
 
-A production-ready full-stack web application engineered to optimize supply chain inventory levels, predict future product demand (7, 30, and 90-day horizons) using Machine Learning (Random Forest & XGBoost), automatically detect stock anomalies (low-stock and overstock), recommend exact reorder quantities, and export comprehensive executive reports in Excel (`.xlsx`) and PDF (`.pdf`).
+A production-ready, **multi-tenant** full-stack web application engineered to optimize supply chain inventory levels, predict future product demand (7, 30, and 90-day horizons) using Machine Learning (Random Forest & XGBoost), automatically detect stock anomalies (low-stock and overstock), recommend exact reorder quantities, and export comprehensive executive reports in Excel (`.xlsx`) and PDF (`.pdf`).
+
+---
+
+## 💡 Project Overview: What Is the Main Function? (Plain-English Guide)
+
+Imagine running a retail store or warehouse selling everyday items like **Wireless Bluetooth Headphones**, **Coffee Makers**, and **Shipping Boxes**. Every week, a business faces two costly problems:
+1. **Too little stock (Stockout):** Shelves run empty when customers want to buy, causing lost revenue and unhappy buyers.
+2. **Too much stock (Overstock):** Extra units sit unsold in the warehouse, eating up storage space and locking up working capital.
+
+**SupplyAI solves this by acting like a smart digital warehouse manager:**
+- Tracks your **Suppliers**, **Product Catalog**, and live **Inventory** counts.
+- Automatically deducts stock whenever a **Sale** is recorded (single entry or bulk CSV/Excel upload).
+- Uses an **AI Demand Forecasting engine** to study historical sales patterns and predict how many units customers will buy over the next **7, 30, or 90 days**.
+- Compares current shelf stock against AI-predicted demand to trigger **Smart Alerts** with exact recommended purchase quantities, and exports ready-to-share **Excel & PDF** procurement reports.
+- **Per-Account Workspace Isolation:** Each registered account gets its own isolated blank workspace—perfect for onboarding a new company with zero carryover from demo data.
 
 ---
 
@@ -162,26 +177,58 @@ npm run dev
 
 ---
 
-## 🤖 Machine Learning Pipeline Details
+## 🤖 How the Machine Learning & Forecasting Pipeline Works
 
-1. **Aggregation & Normalization:**
-   Historical sales transactions are grouped daily and indexed over a continuous daily date range (zero-filled for non-trading days).
+### 1. How the ML Model Is Trained (Live On-Demand)
+Unlike static AI demos that rely on frozen pre-trained files, `ml_forecaster.py` trains models **fresh on demand** from the authenticated user's live MySQL `sales` table whenever **Run Forecast** is triggered:
 
-2. **Feature Engineering:**
-   - Calendar attributes: `dayofweek`, `month`, `day`, `is_weekend`.
-   - Lag variables: `lag_1`, `lag_7`, `lag_14`, `lag_30`.
-   - Moving statistics: 7-day and 14-day rolling means (`rolling_mean_7`, `rolling_mean_14`).
+1. **Daily Aggregation & Calendar Normalization (`run_demand_forecast`):**
+   - Queries all historical sales for the chosen product (requires **at least 14 records**).
+   - Aggregates transactions into daily totals and fills any non-trading/quiet days with `0` over a continuous daily date index.
+2. **Feature Engineering (`generate_features`):**
+   Turns raw dates and quantities into **10 predictive features (`FEATURE_COLS`)**:
+   - **Calendar attributes:** `dayofweek` (Mon–Sun), `month`, `day` of month, `is_weekend` (`1` for Sat/Sun, `0` otherwise).
+   - **Lag features (Memory):** `lag_1` (yesterday), `lag_7` (1 week ago), `lag_14` (2 weeks ago), `lag_30` (30 days ago).
+   - **Rolling statistics (Trend):** `rolling_mean_7` (7-day moving average) and `rolling_mean_14` (14-day moving average).
+3. **Chronological 80/20 Validation Split:**
+   - Splits the timeline strictly in order: the **oldest 80%** of days form the training set and the **newest 20%** form the unseen test set—preventing lookahead bias.
+4. **Accuracy Scoring:**
+   - Evaluates test predictions against actuals using **MAE**, **RMSE**, and **Safe MAPE** (`calculate_safe_mape`, which safely handles zero-sale days):
+     - **MAE:** $\text{MAE} = \frac{1}{n} \sum_{i=1}^n |y_i - \hat{y}_i|$
+     - **RMSE:** $\text{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^n (y_i - \hat{y}_i)^2}$
+     - **MAPE:** $\text{MAPE} = \frac{100\%}{n} \sum_{i=1}^n \left|\frac{y_i - \hat{y}_i}{\max(|y_i|, 1)}\right|$
 
-3. **Train-Test Chronological Validation:**
-   An 80/20 chronological split is applied to prevent lookahead bias. Models train on older history and are scored against the latest 20% unseen test window.
+### 2. Why Two Models (`Random Forest` vs. `XGBoost`) & How Forecasting Works
+No single algorithm performs best for every product—some items sell steadily while others spike on weekends or promotions. Running two distinct ensemble families lets them compete on the product's real data:
 
-4. **Multi-Horizon Projection:**
-   An iterative projection loop calculates future feature vectors and rolls predictions forward across 7, 30, or 90 days.
+- **Random Forest (`RandomForestRegressor` — 100 trees, `max_depth=8`):**
+  Trains 100 independent decision trees on different data subsets and **averages** their predictions. Very stable and resistant to random one-day spikes.
+- **XGBoost (`XGBRegressor` — 100 trees, `learning_rate=0.05`, `max_depth=5`):**
+  Builds trees sequentially like a relay team—each new tree learns specifically to correct the residual mistakes of previous trees. *(Automatically falls back to scikit-learn's `GradientBoostingRegressor` if native OpenMP/XGBoost binaries are unavailable.)*
 
-5. **Evaluation Metrics:**
-   - **MAE:** $\text{MAE} = \frac{1}{n} \sum_{i=1}^n |y_i - \hat{y}_i|$
-   - **RMSE:** $\text{RMSE} = \sqrt{\frac{1}{n} \sum_{i=1}^n (y_i - \hat{y}_i)^2}$
-   - **MAPE:** $\text{MAPE} = \frac{100\%}{n} \sum_{i=1}^n \left|\frac{y_i - \hat{y}_i}{\max(y_i, 1)}\right|$
+**Automatic Champion Selection & Multi-Step Horizon Projection:**
+- Both models are scored on the hidden 20% test set, and the model with the **lower MAE** (`rf_mae <= xgb_mae`) is selected as the **Recommended Model** and saved to `forecasts`.
+- To forecast **7, 30, or 90 days** ahead, an iterative rolling loop predicts Day 1 from real history, feeds Day 1's prediction back in as `lag_1` (and updates `rolling_mean_7` / `rolling_mean_14`), and steps forward day by day.
+
+---
+
+## 🏢 Enterprise Handover & Company Onboarding Guide
+
+Because models are trained dynamically from database records rather than hardcoded `.pkl` files, the platform adapts automatically to **any real company's catalog and demand curve** without needing a data scientist:
+
+1. **Create a Fresh Company Account:**
+   - Register a new account via `/register`. Every newly registered user starts with a **clean, empty workspace** (0 products, 0 suppliers, 0 sales, 0 alerts)—completely isolated from any demo account.
+2. **Configure Vendors & Catalog:**
+   - Add real **Suppliers** (including delivery `lead_time_days`) and **Products** (unique SKUs per account, unit prices, `reorder_level`, and `max_stock`).
+3. **Import Historical Sales (CSV / Excel):**
+   - Export 3–12 months of past POS/ERP transactions (at least 14 days per SKU) into `.csv` or `.xlsx` matching the built-in template (`sku_code, sale_date, quantity_sold, total_amount, region`) and upload on the **Sales** page.
+4. **Live Operations & Automatic Adaptation:**
+   - New daily sales (entered manually, uploaded via CSV, or integrated from an ERP/POS via `POST /api/v1/sales`) automatically deduct `current_stock`.
+   - Whenever managers run **AI Demand Forecasting** or trigger **Evaluate Inventory**, the backend re-trains Random Forest & XGBoost on the company's latest numbers, refreshes reorder alerts, and compiles **Excel / PDF** purchase sheets.
+5. **Production Deployment Checklist for IT:**
+   - Set a strong `SECRET_KEY` and production MySQL credentials in `backend/.env`.
+   - Restrict `CORS` origins in `backend/app/main.py` to the company's frontend domain and serve over HTTPS.
+   - Optionally schedule a nightly cron job to run `/api/v1/alerts/evaluate` so procurement teams start each day with updated reorder alerts.
 
 ---
 

@@ -117,21 +117,11 @@ const Login = () => {
             </button>
           </form>
 
-          {/* Quick Demo Credentials */}
-          <div className="mt-6 pt-5 border-t border-sand/15">
-            <div className="p-3 rounded-xl bg-forest-900/70 border border-sand/15 text-xs text-sand/80">
-              <span className="font-semibold text-sand-50 block mb-1">Demo Access Credentials:</span>
-              <div className="flex justify-between font-mono text-[11px] text-sand/70">
-                <span>admin@example.com</span>
-                <span className="text-purple-light font-semibold">admin123</span>
-              </div>
-            </div>
-            <div className="mt-4 text-center text-xs text-sand/70">
-              Need an account?{' '}
-              <Link to="/register" className="text-purple-light hover:text-white font-semibold underline underline-offset-4">
-                Register here
-              </Link>
-            </div>
+          <div className="mt-6 pt-5 border-t border-sand/15 text-center text-xs text-sand/70">
+            Need an account?{' '}
+            <Link to="/register" className="text-purple-light hover:text-white font-semibold underline underline-offset-4">
+              Register here
+            </Link>
           </div>
         </div>
       </div>

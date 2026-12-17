@@ -21,9 +21,9 @@ def get_products(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Retrieve products with optional keyword search and category filtering.
+    Retrieve products owned by the current user with optional keyword search and category filtering.
     """
-    query = db.query(Product)
+    query = db.query(Product).filter(Product.user_id == current_user.user_id)
     if search:
         search_filter = f"%{search}%"
         query = query.filter(
@@ -44,9 +44,15 @@ def get_categories(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Get all distinct product categories.
+    Get all distinct product categories for the current user.
     """
-    results = db.query(Product.category).distinct().order_by(Product.category).all()
+    results = (
+        db.query(Product.category)
+        .filter(Product.user_id == current_user.user_id)
+        .distinct()
+        .order_by(Product.category)
+        .all()
+    )
     return [r[0] for r in results if r[0]]
 
 @router.get("/{product_id}", response_model=ProductResponse)
@@ -56,9 +62,13 @@ def get_product(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Get single product details by ID.
+    Get single product details by ID owned by the current user.
     """
-    product = db.query(Product).filter(Product.product_id == product_id).first()
+    product = (
+        db.query(Product)
+        .filter(Product.product_id == product_id, Product.user_id == current_user.user_id)
+        .first()
+    )
     if not product:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -73,19 +83,26 @@ def create_product(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Create a new product with unique SKU and initialized inventory.
+    Create a new product with unique SKU per user and initialized inventory.
     """
-    # Check SKU uniqueness
-    existing_sku = db.query(Product).filter(Product.sku_code == product_in.sku_code).first()
+    normalized_sku = product_in.sku_code.strip().upper()
+    existing_sku = (
+        db.query(Product)
+        .filter(Product.user_id == current_user.user_id, Product.sku_code == normalized_sku)
+        .first()
+    )
     if existing_sku:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Product with SKU '{product_in.sku_code}' already exists."
+            detail=f"Product with SKU '{normalized_sku}' already exists."
         )
     
-    # Check supplier if provided
     if product_in.supplier_id:
-        supplier = db.query(Supplier).filter(Supplier.supplier_id == product_in.supplier_id).first()
+        supplier = (
+            db.query(Supplier)
+            .filter(Supplier.supplier_id == product_in.supplier_id, Supplier.user_id == current_user.user_id)
+            .first()
+        )
         if not supplier:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -93,7 +110,8 @@ def create_product(
             )
     
     product = Product(
-        sku_code=product_in.sku_code.strip().upper(),
+        user_id=current_user.user_id,
+        sku_code=normalized_sku,
         product_name=product_in.product_name.strip(),
         category=product_in.category.strip(),
         unit_price=product_in.unit_price,
@@ -102,7 +120,6 @@ def create_product(
     db.add(product)
     db.flush()
 
-    # Automatically create initial inventory record
     inventory = Inventory(
         product_id=product.product_id,
         current_stock=product_in.initial_stock or 0,
@@ -122,9 +139,13 @@ def update_product(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Update product details.
+    Update product details owned by the current user.
     """
-    product = db.query(Product).filter(Product.product_id == product_id).first()
+    product = (
+        db.query(Product)
+        .filter(Product.product_id == product_id, Product.user_id == current_user.user_id)
+        .first()
+    )
     if not product:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -132,13 +153,18 @@ def update_product(
         )
     
     if product_in.sku_code and product_in.sku_code.strip().upper() != product.sku_code:
-        existing = db.query(Product).filter(Product.sku_code == product_in.sku_code.strip().upper()).first()
+        normalized_sku = product_in.sku_code.strip().upper()
+        existing = (
+            db.query(Product)
+            .filter(Product.user_id == current_user.user_id, Product.sku_code == normalized_sku)
+            .first()
+        )
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"SKU '{product_in.sku_code}' is already used by another product."
+                detail=f"SKU '{normalized_sku}' is already used by another product."
             )
-        product.sku_code = product_in.sku_code.strip().upper()
+        product.sku_code = normalized_sku
 
     if product_in.product_name is not None:
         product.product_name = product_in.product_name.strip()
@@ -148,7 +174,11 @@ def update_product(
         product.unit_price = product_in.unit_price
     if product_in.supplier_id is not None:
         if product_in.supplier_id > 0:
-            supp = db.query(Supplier).filter(Supplier.supplier_id == product_in.supplier_id).first()
+            supp = (
+                db.query(Supplier)
+                .filter(Supplier.supplier_id == product_in.supplier_id, Supplier.user_id == current_user.user_id)
+                .first()
+            )
             if not supp:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -169,9 +199,13 @@ def delete_product(
     current_user: User = Depends(get_current_user)
 ):
     """
-    Delete a product and all cascade records (inventory, sales, forecasts, alerts).
+    Delete a product owned by the current user and all cascade records.
     """
-    product = db.query(Product).filter(Product.product_id == product_id).first()
+    product = (
+        db.query(Product)
+        .filter(Product.product_id == product_id, Product.user_id == current_user.user_id)
+        .first()
+    )
     if not product:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

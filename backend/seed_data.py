@@ -37,158 +37,159 @@ def seed_database():
         print("Seeding 5 suppliers...")
         suppliers_data = [
             {
-                "supplier_name": "Apex Global Logistics & Parts",
+                "supplier_name": "TechZone Electronics Wholesale",
                 "contact_person": "Marcus Vance",
                 "phone": "+1 (555) 234-5678",
-                "email": "mvance@apexlogistics.com",
+                "email": "orders@techzonewholesale.com",
                 "lead_time_days": 7
             },
             {
-                "supplier_name": "Nexus Microelectronics Corp",
+                "supplier_name": "UrbanHome Living Goods",
                 "contact_person": "Elena Rostova",
                 "phone": "+1 (555) 876-5432",
-                "email": "erostova@nexusmicro.io",
-                "lead_time_days": 14
-            },
-            {
-                "supplier_name": "Vanguard Precision Polymers",
-                "contact_person": "Kenji Sato",
-                "phone": "+1 (555) 345-6789",
-                "email": "ksato@vanguardpolymers.com",
+                "email": "supply@urbanhomegoods.com",
                 "lead_time_days": 10
             },
             {
-                "supplier_name": "OmniPackaging Solutions",
-                "contact_person": "Sarah Jenkins",
-                "phone": "+1 (555) 987-6543",
-                "email": "sjenkins@omnipackaging.com",
+                "supplier_name": "OfficePro Stationery & Gear",
+                "contact_person": "Kenji Sato",
+                "phone": "+1 (555) 345-6789",
+                "email": "sales@officeprosupplies.com",
                 "lead_time_days": 5
             },
             {
-                "supplier_name": "Titan Industrial Hardware",
+                "supplier_name": "PrimePack Shipping & Boxes",
+                "contact_person": "Sarah Jenkins",
+                "phone": "+1 (555) 987-6543",
+                "email": "dispatch@primepack.com",
+                "lead_time_days": 4
+            },
+            {
+                "supplier_name": "FreshWear Apparel Distributors",
                 "contact_person": "David Miller",
                 "phone": "+1 (555) 456-7890",
-                "email": "dmiller@titanindustrial.com",
-                "lead_time_days": 21
+                "email": "dmiller@freshwearapparel.com",
+                "lead_time_days": 14
             }
         ]
 
         supplier_objects = []
         for s in suppliers_data:
-            supplier = Supplier(**s)
+            supplier = Supplier(user_id=admin.user_id, **s)
             db.add(supplier)
             supplier_objects.append(supplier)
         db.commit()
         for s in supplier_objects:
             db.refresh(s)
 
-        print("Seeding 10 products & inventory records...")
+        print("Seeding 10 recognizable products & inventory records...")
         products_data = [
             {
                 "sku_code": "SKU-ELEC-101",
-                "product_name": "ARM Cortex-M4 IoT Controller Board",
+                "product_name": "Wireless Bluetooth Headphones",
                 "category": "Electronics",
-                "unit_price": 45.50,
-                "supplier_id": supplier_objects[1].supplier_id,
+                "unit_price": 79.99,
+                "supplier_id": supplier_objects[0].supplier_id,
                 "current_stock": 18,     # Low stock (reorder is 30)
                 "reorder_level": 30,
                 "max_stock": 250
             },
             {
                 "sku_code": "SKU-ELEC-102",
-                "product_name": "Precision Ultrasonic Distance Sensor",
+                "product_name": "USB-C Fast Charging Cable (2m)",
                 "category": "Electronics",
-                "unit_price": 18.75,
-                "supplier_id": supplier_objects[1].supplier_id,
+                "unit_price": 14.99,
+                "supplier_id": supplier_objects[0].supplier_id,
                 "current_stock": 145,    # Optimal
                 "reorder_level": 40,
                 "max_stock": 300
             },
             {
                 "sku_code": "SKU-ELEC-103",
-                "product_name": "High-Density LiPo Battery Pack 5000mAh",
+                "product_name": "Portable Power Bank (10,000mAh)",
                 "category": "Electronics",
-                "unit_price": 32.00,
-                "supplier_id": supplier_objects[1].supplier_id,
+                "unit_price": 34.99,
+                "supplier_id": supplier_objects[0].supplier_id,
                 "current_stock": 550,    # Overstock (max 400)
                 "reorder_level": 50,
                 "max_stock": 400
             },
             {
-                "sku_code": "SKU-IND-201",
-                "product_name": "Heavy-Duty Stainless Steel Flange 4-Inch",
-                "category": "Industrial Hardware",
-                "unit_price": 84.00,
-                "supplier_id": supplier_objects[4].supplier_id,
+                "sku_code": "SKU-HOME-201",
+                "product_name": "Stainless Steel Water Bottle (1L)",
+                "category": "Home & Kitchen",
+                "unit_price": 24.50,
+                "supplier_id": supplier_objects[1].supplier_id,
                 "current_stock": 12,     # Low stock (reorder is 25)
                 "reorder_level": 25,
                 "max_stock": 150
             },
             {
-                "sku_code": "SKU-IND-202",
-                "product_name": "High-Torque Planetary Gear Motor 24V",
-                "category": "Industrial Hardware",
-                "unit_price": 125.00,
-                "supplier_id": supplier_objects[4].supplier_id,
+                "sku_code": "SKU-HOME-202",
+                "product_name": "Electric Drip Coffee Maker",
+                "category": "Home & Kitchen",
+                "unit_price": 69.00,
+                "supplier_id": supplier_objects[1].supplier_id,
                 "current_stock": 65,     # Optimal
                 "reorder_level": 20,
                 "max_stock": 120
             },
             {
-                "sku_code": "SKU-POLY-301",
-                "product_name": "Reinforced Fluoropolymer O-Ring Kit",
-                "category": "Raw Materials",
-                "unit_price": 14.20,
+                "sku_code": "SKU-OFF-301",
+                "product_name": "A4 Printer Paper Ream (500 Sheets)",
+                "category": "Office Supplies",
+                "unit_price": 8.50,
                 "supplier_id": supplier_objects[2].supplier_id,
                 "current_stock": 210,    # Optimal
                 "reorder_level": 60,
                 "max_stock": 400
             },
             {
-                "sku_code": "SKU-POLY-302",
-                "product_name": "Industrial Anti-Static Polyethylene Film",
-                "category": "Raw Materials",
-                "unit_price": 28.50,
+                "sku_code": "SKU-OFF-302",
+                "product_name": "Wireless Optical Computer Mouse",
+                "category": "Office Supplies",
+                "unit_price": 29.99,
                 "supplier_id": supplier_objects[2].supplier_id,
                 "current_stock": 15,     # Low stock (reorder is 35)
                 "reorder_level": 35,
                 "max_stock": 200
             },
             {
-                "sku_code": "SKU-LOG-401",
-                "product_name": "Pallet High-Strength Stretch Wrap (6-Roll)",
+                "sku_code": "SKU-PACK-401",
+                "product_name": "Heavy-Duty Packing Tape (6-Roll Pack)",
                 "category": "Packaging",
-                "unit_price": 54.00,
+                "unit_price": 18.00,
                 "supplier_id": supplier_objects[3].supplier_id,
                 "current_stock": 80,     # Optimal
                 "reorder_level": 30,
                 "max_stock": 180
             },
             {
-                "sku_code": "SKU-LOG-402",
-                "product_name": "Heavy Wall Double Corrugated Carton Boxes",
+                "sku_code": "SKU-PACK-402",
+                "product_name": "Medium Cardboard Shipping Boxes",
                 "category": "Packaging",
-                "unit_price": 3.75,
+                "unit_price": 2.75,
                 "supplier_id": supplier_objects[3].supplier_id,
                 "current_stock": 1200,   # Overstock (max 800)
                 "reorder_level": 200,
                 "max_stock": 800
             },
             {
-                "sku_code": "SKU-LOG-403",
-                "product_name": "Smart RFID Logistics Asset Tags (Pack of 100)",
-                "category": "Logistics Supplies",
-                "unit_price": 95.00,
-                "supplier_id": supplier_objects[0].supplier_id,
-                "current_stock": 45,     # Optimal
-                "reorder_level": 15,
-                "max_stock": 100
+                "sku_code": "SKU-APP-501",
+                "product_name": "Cotton Crewneck T-Shirt (Large)",
+                "category": "Apparel",
+                "unit_price": 19.99,
+                "supplier_id": supplier_objects[4].supplier_id,
+                "current_stock": 75,     # Optimal
+                "reorder_level": 25,
+                "max_stock": 150
             }
         ]
 
         product_objects = []
         for p in products_data:
             prod = Product(
+                user_id=admin.user_id,
                 sku_code=p["sku_code"],
                 product_name=p["product_name"],
                 category=p["category"],

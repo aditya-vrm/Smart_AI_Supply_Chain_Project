@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta
 from app.db.database import SessionLocal
+from app.models.user import User
 from app.models.product import Product
 from app.models.inventory import Inventory
 from app.models.sale import Sale
@@ -81,5 +82,20 @@ def test_report_exporters():
 
         pdf_buf = generate_pdf_report(db)
         assert pdf_buf.getbuffer().nbytes > 1000
+    finally:
+        db.close()
+
+def test_user_tenant_isolation():
+    """Verify new user accounts start with an isolated blank workspace."""
+    db = SessionLocal()
+    try:
+        admin = db.query(User).filter(User.email == "admin@sbu.edu").first()
+        assert admin is not None
+        admin_products = db.query(Product).filter(Product.user_id == admin.user_id).count()
+        assert admin_products >= 10
+
+        # Non-existent / fresh user ID sees 0 products
+        fresh_products = db.query(Product).filter(Product.user_id == -9999).count()
+        assert fresh_products == 0
     finally:
         db.close()

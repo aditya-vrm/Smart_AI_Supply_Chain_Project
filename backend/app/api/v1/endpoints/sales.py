@@ -22,9 +22,9 @@ def get_sales(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    List sales transactions ordered by most recent sale date.
+    List sales transactions for the current user ordered by most recent sale date.
     """
-    query = db.query(Sale)
+    query = db.query(Sale).join(Product).filter(Product.user_id == current_user.user_id)
     if product_id:
         query = query.filter(Sale.product_id == product_id)
     if region and region != "All":
@@ -42,7 +42,11 @@ def create_sale(
     """
     Record a single manual sale and automatically deduct sold units from product inventory.
     """
-    product = db.query(Product).filter(Product.product_id == sale_in.product_id).first()
+    product = (
+        db.query(Product)
+        .filter(Product.product_id == sale_in.product_id, Product.user_id == current_user.user_id)
+        .first()
+    )
     if not product:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -70,7 +74,6 @@ def create_sale(
     )
     db.add(sale)
 
-    # Deduct quantity from inventory
     inv = db.query(Inventory).filter(Inventory.product_id == product.product_id).first()
     if inv:
         inv.current_stock = max(0, inv.current_stock - sale_in.quantity_sold)
@@ -99,7 +102,8 @@ async def upload_bulk_sales(
     total_rows, successful_rows, failed_rows, errors = import_sales_data(
         file_bytes=content,
         filename=file.filename.lower(),
-        db=db
+        db=db,
+        user_id=current_user.user_id
     )
 
     return {
@@ -116,10 +120,10 @@ def download_csv_template():
     """
     csv_content = (
         "sku_code,sale_date,quantity_sold,total_amount,region\n"
-        "SKU-ELEC-101,2026-03-01,15,682.50,North\n"
-        "SKU-ELEC-102,2026-03-01,22,412.50,East\n"
-        "SKU-IND-201,2026-03-02,5,420.00,South\n"
-        "SKU-LOG-401,2026-03-02,12,648.00,West\n"
+        "SKU-ELEC-101,2026-03-01,15,1199.85,North\n"
+        "SKU-ELEC-102,2026-03-01,22,329.78,East\n"
+        "SKU-HOME-201,2026-03-02,5,122.50,South\n"
+        "SKU-PACK-401,2026-03-02,12,216.00,West\n"
     )
     return Response(
         content=csv_content,

@@ -8,7 +8,8 @@ from app.models.alert import SmartAlert
 
 def evaluate_smart_alerts(
     db: Session,
-    product_id: Optional[int] = None
+    product_id: Optional[int] = None,
+    user_id: Optional[int] = None
 ) -> List[SmartAlert]:
     """
     Evaluates stock health against predicted demand.
@@ -20,6 +21,8 @@ def evaluate_smart_alerts(
         OPTIMAL alert status or resolve existing alerts.
     """
     query = db.query(Product)
+    if user_id is not None:
+        query = query.filter(Product.user_id == user_id)
     if product_id:
         query = query.filter(Product.product_id == product_id)
     products = query.all()

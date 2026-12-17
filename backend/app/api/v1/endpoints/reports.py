@@ -1,6 +1,5 @@
 from typing import Any, Dict
 from fastapi import APIRouter, Depends, Response
-from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from app.db.deps import get_db, get_current_user
@@ -9,7 +8,6 @@ from app.models.product import Product
 from app.models.sale import Sale
 from app.models.inventory import Inventory
 from app.models.forecast import Forecast
-from app.models.alert import SmartAlert
 from app.services.report_exporter import generate_excel_report, generate_pdf_report
 
 router = APIRouter()
@@ -20,20 +18,38 @@ def get_reports_summary(
     current_user: User = Depends(get_current_user)
 ) -> Dict[str, Any]:
     """
-    Provides aggregated reporting metrics for the analytics tab.
+    Provides aggregated reporting metrics for the current user's analytics tab.
     """
-    total_products = db.query(func.count(Product.product_id)).scalar() or 0
-    total_sales_rev = db.query(func.sum(Sale.total_amount)).scalar() or 0.0
-    total_units_sold = db.query(func.sum(Sale.quantity_sold)).scalar() or 0
+    uid = current_user.user_id
 
-    inv_items = db.query(Inventory).all()
+    total_products = db.query(func.count(Product.product_id)).filter(Product.user_id == uid).scalar() or 0
+    total_sales_rev = (
+        db.query(func.sum(Sale.total_amount))
+        .join(Product)
+        .filter(Product.user_id == uid)
+        .scalar() or 0.0
+    )
+    total_units_sold = (
+        db.query(func.sum(Sale.quantity_sold))
+        .join(Product)
+        .filter(Product.user_id == uid)
+        .scalar() or 0
+    )
+
+    inv_items = db.query(Inventory).join(Product).filter(Product.user_id == uid).all()
     total_valuation = sum(
         (inv.current_stock * (inv.product.unit_price if inv.product else 0))
         for inv in inv_items
     )
 
-    # Average forecast metrics across recent records
-    recent_forecasts = db.query(Forecast).order_by(Forecast.created_at.desc()).limit(20).all()
+    recent_forecasts = (
+        db.query(Forecast)
+        .join(Product)
+        .filter(Product.user_id == uid)
+        .order_by(Forecast.created_at.desc())
+        .limit(20)
+        .all()
+    )
     avg_mae = round(float(sum(f.mae for f in recent_forecasts) / len(recent_forecasts)), 2) if recent_forecasts else 0.0
     avg_mape = round(float(sum(f.mape for f in recent_forecasts) / len(recent_forecasts)), 2) if recent_forecasts else 0.0
 
@@ -55,9 +71,9 @@ def export_excel(
     current_user: User = Depends(get_current_user)
 ):
     """
-    Stream a comprehensive multi-sheet Excel spreadsheet report.
+    Stream a comprehensive multi-sheet Excel spreadsheet report for the current user.
     """
-    excel_buf = generate_excel_report(db)
+    excel_buf = generate_excel_report(db, user_id=current_user.user_id)
     return Response(
         content=excel_buf.getvalue(),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -72,9 +88,9 @@ def export_pdf(
     current_user: User = Depends(get_current_user)
 ):
     """
-    Stream a formatted PDF executive operations report.
+    Stream a formatted PDF executive operations report for the current user.
     """
-    pdf_buf = generate_pdf_report(db)
+    pdf_buf = generate_pdf_report(db, user_id=current_user.user_id)
     return Response(
         content=pdf_buf.getvalue(),
         media_type="application/pdf",

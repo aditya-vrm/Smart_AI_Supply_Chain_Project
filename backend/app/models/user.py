@@ -12,3 +12,6 @@ class User(Base):
     password_hash = Column(String(255), nullable=False)
     role = Column(String(50), default="admin", nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    suppliers = relationship("Supplier", back_populates="owner", cascade="all, delete-orphan")
+    products = relationship("Product", back_populates="owner", cascade="all, delete-orphan")

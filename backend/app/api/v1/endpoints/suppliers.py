@@ -14,9 +14,14 @@ def get_suppliers(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    List all suppliers ordered by name.
+    List all suppliers owned by the current user ordered by name.
     """
-    return db.query(Supplier).order_by(Supplier.supplier_name).all()
+    return (
+        db.query(Supplier)
+        .filter(Supplier.user_id == current_user.user_id)
+        .order_by(Supplier.supplier_name)
+        .all()
+    )
 
 @router.get("/{supplier_id}", response_model=SupplierResponse)
 def get_supplier(
@@ -25,9 +30,13 @@ def get_supplier(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Get a single supplier by ID.
+    Get a single supplier by ID owned by the current user.
     """
-    supplier = db.query(Supplier).filter(Supplier.supplier_id == supplier_id).first()
+    supplier = (
+        db.query(Supplier)
+        .filter(Supplier.supplier_id == supplier_id, Supplier.user_id == current_user.user_id)
+        .first()
+    )
     if not supplier:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -42,9 +51,10 @@ def create_supplier(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Create a new supplier.
+    Create a new supplier for the current user.
     """
     supplier = Supplier(
+        user_id=current_user.user_id,
         supplier_name=supplier_in.supplier_name.strip(),
         contact_person=supplier_in.contact_person.strip() if supplier_in.contact_person else None,
         phone=supplier_in.phone.strip() if supplier_in.phone else None,
@@ -66,7 +76,11 @@ def update_supplier(
     """
     Update supplier information.
     """
-    supplier = db.query(Supplier).filter(Supplier.supplier_id == supplier_id).first()
+    supplier = (
+        db.query(Supplier)
+        .filter(Supplier.supplier_id == supplier_id, Supplier.user_id == current_user.user_id)
+        .first()
+    )
     if not supplier:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -95,9 +109,13 @@ def delete_supplier(
     current_user: User = Depends(get_current_user)
 ):
     """
-    Delete a supplier.
+    Delete a supplier owned by the current user.
     """
-    supplier = db.query(Supplier).filter(Supplier.supplier_id == supplier_id).first()
+    supplier = (
+        db.query(Supplier)
+        .filter(Supplier.supplier_id == supplier_id, Supplier.user_id == current_user.user_id)
+        .first()
+    )
     if not supplier:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

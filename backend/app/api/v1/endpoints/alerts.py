@@ -3,8 +3,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from app.db.deps import get_db, get_current_user
 from app.models.user import User
+from app.models.product import Product
 from app.models.alert import SmartAlert
-from app.schemas.alert import AlertResponse, AlertUpdate
+from app.schemas.alert import AlertResponse
 from app.services.alert_engine import evaluate_smart_alerts
 
 router = APIRouter()
@@ -16,9 +17,9 @@ def get_alerts(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    List stock alerts with status filtering.
+    List stock alerts for the current user with status filtering.
     """
-    query = db.query(SmartAlert)
+    query = db.query(SmartAlert).join(Product).filter(Product.user_id == current_user.user_id)
     if status and status != "ALL":
         query = query.filter(SmartAlert.status == status)
     return query.order_by(SmartAlert.created_at.desc()).all()
@@ -30,9 +31,14 @@ def resolve_alert(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Mark a smart alert as RESOLVED.
+    Mark a smart alert owned by the current user as RESOLVED.
     """
-    alert = db.query(SmartAlert).filter(SmartAlert.alert_id == alert_id).first()
+    alert = (
+        db.query(SmartAlert)
+        .join(Product)
+        .filter(SmartAlert.alert_id == alert_id, Product.user_id == current_user.user_id)
+        .first()
+    )
     if not alert:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -49,7 +55,7 @@ def trigger_alert_evaluation(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """
-    Manually trigger evaluation of all products against forecasted demand.
+    Manually trigger evaluation of all products owned by the current user against forecasted demand.
     """
-    alerts = evaluate_smart_alerts(db)
+    alerts = evaluate_smart_alerts(db, user_id=current_user.user_id)
     return alerts

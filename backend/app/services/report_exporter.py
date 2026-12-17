@@ -1,5 +1,6 @@
 import io
 from datetime import datetime
+from typing import Optional
 from sqlalchemy.orm import Session
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -13,7 +14,7 @@ from app.models.sale import Sale
 from app.models.forecast import Forecast
 from app.models.alert import SmartAlert
 
-def generate_excel_report(db: Session) -> io.BytesIO:
+def generate_excel_report(db: Session, user_id: Optional[int] = None) -> io.BytesIO:
     """
     Generates a multi-sheet formatted Excel workbook (.xlsx).
     """
@@ -41,10 +42,20 @@ def generate_excel_report(db: Session) -> io.BytesIO:
     ws_exec["A2"] = f"Generated: {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}"
     ws_exec["A2"].font = subtitle_font
 
-    products = db.query(Product).all()
-    inventory_items = db.query(Inventory).all()
-    sales = db.query(Sale).all()
-    alerts = db.query(SmartAlert).filter(SmartAlert.status == "ACTIVE").all()
+    prod_q = db.query(Product)
+    inv_q = db.query(Inventory).join(Product)
+    sale_q = db.query(Sale).join(Product)
+    alert_q = db.query(SmartAlert).join(Product).filter(SmartAlert.status == "ACTIVE")
+    if user_id is not None:
+        prod_q = prod_q.filter(Product.user_id == user_id)
+        inv_q = inv_q.filter(Product.user_id == user_id)
+        sale_q = sale_q.filter(Product.user_id == user_id)
+        alert_q = alert_q.filter(Product.user_id == user_id)
+
+    products = prod_q.all()
+    inventory_items = inv_q.all()
+    sales = sale_q.all()
+    alerts = alert_q.all()
 
     total_products = len(products)
     total_inventory_value = sum(
@@ -143,7 +154,7 @@ def generate_excel_report(db: Session) -> io.BytesIO:
     buf.seek(0)
     return buf
 
-def generate_pdf_report(db: Session) -> io.BytesIO:
+def generate_pdf_report(db: Session, user_id: Optional[int] = None) -> io.BytesIO:
     """
     Generates a clean, professional PDF executive report using ReportLab.
     """
@@ -209,10 +220,20 @@ def generate_pdf_report(db: Session) -> io.BytesIO:
     elements.append(Spacer(1, 14))
 
     # Aggregates
-    products = db.query(Product).all()
-    inventory_items = db.query(Inventory).all()
-    sales = db.query(Sale).all()
-    alerts = db.query(SmartAlert).filter(SmartAlert.status == "ACTIVE").all()
+    prod_q = db.query(Product)
+    inv_q = db.query(Inventory).join(Product)
+    sale_q = db.query(Sale).join(Product)
+    alert_q = db.query(SmartAlert).join(Product).filter(SmartAlert.status == "ACTIVE")
+    if user_id is not None:
+        prod_q = prod_q.filter(Product.user_id == user_id)
+        inv_q = inv_q.filter(Product.user_id == user_id)
+        sale_q = sale_q.filter(Product.user_id == user_id)
+        alert_q = alert_q.filter(Product.user_id == user_id)
+
+    products = prod_q.all()
+    inventory_items = inv_q.all()
+    sales = sale_q.all()
+    alerts = alert_q.all()
 
     total_products = len(products)
     total_val = sum((inv.current_stock * (inv.product.unit_price if inv.product else 0)) for inv in inventory_items)
